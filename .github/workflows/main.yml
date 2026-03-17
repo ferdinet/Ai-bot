@@ -5,18 +5,29 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpatchelf-dev
+          pip install --upgrade pip
+          pip install buildozer cython==0.29.33 setuptools
 
       - name: Build with Buildozer
-        uses: ArtemSerebrennikov/buildozer-action@v1
-        with:
-          buildozer_version: master
-          python_version: 3.10
+        run: |
+          yes | buildozer -v android debug
+        # Если будет ругаться на отсутствие файла, проверь имя main.py
 
       - name: Upload APK
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
-          name: my-calculator-apk
+          name: my-calculator
           path: bin/*.apk
 
 
