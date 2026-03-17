@@ -1,35 +1,42 @@
-name: Build APK
-on: [push, pull_request]
+import os
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+# 1. СИЛОВАЯ ОЧИСТКА (удаляем всё, что мешало)
+!sudo rm -rf /content/.buildozer
+!sudo rm -f /content/buildozer.spec
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.10'
+print(">>> 1. Установка инструментов...")
+!pip install --upgrade pip
+!pip install buildozer cython==0.29.33 setuptools==65.5.0 wheel
 
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libpatchelf-dev
-          pip install --upgrade pip
-          pip install buildozer cython==0.29.33 setuptools
+print(">>> 2. Исправление базы пакетов и установка Java...")
+# Обновляем списки, чтобы не было ошибки 404 при скачивании Java
+!sudo apt-get update --fix-missing
+!sudo apt-get install -y openjdk-17-jdk libpatchelf-dev > /dev/null
 
-      - name: Build with Buildozer
-        run: |
-          yes | buildozer -v android debug
-        # Если будет ругаться на отсутствие файла, проверь имя main.py
+print(">>> 3. Создание конфига...")
+if os.path.exists('main.py'):
+    !yes | buildozer init
+    # Настройка под твой Samsung A52 и KivyMD
+    !sed -i 's/log_level = 1/log_level = 2/' buildozer.spec
+    !sed -i 's/requirements = python3,kivy/requirements = python3,kivy,kivymd,pillow/' buildozer.spec
+    !sed -i 's/android.api = 31/android.api = 33/' buildozer.spec
+    !sed -i 's/android.archs = arm64-v8a, armeabi-v7a/android.archs = arm64-v8a/' buildozer.spec
+    !sed -i 's/# android.accept_sdk_license = False/android.accept_sdk_license = True/' buildozer.spec
+    # ХАК: заставляем использовать стабильную ветку сборщика
+    !sed -i 's/#p4a.branch = master/p4a.branch = develop/' buildozer.spec
+    print("Конфиг готов!")
+else:
+    print("ОШИБКА: Файл main.py не найден в папке слева!")
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: my-calculator
-          path: bin/*.apk
+print("\n>>> 4. СБОРКА APK (Это займет 15 минут)...")
+# Мы добавляем 'export' перед запуском, чтобы Buildozer видел правильную Java
+!export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 && yes | buildozer -v android debug
 
+import glob
+apk_files = glob.glob('bin/*.apk')
+if apk_files:
+    from google.colab import files
+    files.download(apk_files[0])
 
 
           
